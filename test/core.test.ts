@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { estimateTokens, SpeedMeter } from "../core.ts";
-import { quotaOf } from "../usage.ts";
 
 test("times an answer from its first content to its commit", () => {
 	const meter = new SpeedMeter();
@@ -36,12 +35,4 @@ test("leaves out an answer already under way when the page opened", () => {
 test("estimates CJK and Latin text", () => {
 	assert.equal(estimateTokens("你好世界"), 4);
 	assert.equal(estimateTokens("abcdefgh"), 2);
-});
-
-test("reads the usage endpoint's answer", () => {
-	assert.deepEqual(quotaOf({ five_hour: { utilization: 4, resets_at: "x" }, seven_day: null }, 7), {
-		fiveHour: { left: 96, resets: "x" },
-		week: null,
-		at: 7,
-	});
 });

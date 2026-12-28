@@ -1,16 +1,13 @@
 {
 	"name": "pi-roam-meter",
-	"version": "0.1.0",
-	"description": "Live tok/s and Claude subscription quota below the session composer",
+	"version": "0.2.0",
+	"description": "Live tok/s below the session composer",
 	"keywords": [
 		"pi-roam-plugin"
 	],
 	"license": "MIT",
 	"repository": "github:Ayshinko/pi-roam-meter",
 	"type": "module",
-	"exports": {
-		"./contract": "./contract.ts"
-	},
 	"engines": {
 		"node": ">=26.15.1"
 	},

@@ -1,5 +1,4 @@
-// The meter in the row below the session composer: the conversation's speed, measured from its live view, and the
-// Claude subscription's quota from the session's worker.
+// The conversation's speed in the row below the session composer, measured from its live view.
 
 import { defineFacet, type SessionId, Translations, withAbortSignal } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
@@ -7,7 +6,6 @@ import { AgentConversation } from "@earendil-works/pi-roam/v1/sessions";
 import { type Access, type ConversationView, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type ComposerButtonProps, composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useEffect, useEffectEvent, useState } from "react";
-import { MeterQuota } from "./contract.ts";
 import { type Speed, SpeedMeter } from "./core.ts";
 import { messages } from "./messages.ts";
 import { observed } from "./observed.ts";
@@ -26,7 +24,6 @@ function Meter({ where }: ComposerButtonProps) {
 	return (
 		<span data-meter style={STYLE}>
 			<SpeedFigure key={`${session}/${conversation}`} session={session} conversation={conversation} />
-			<QuotaFigure session={session} />
 		</span>
 	);
 }
@@ -75,27 +72,3 @@ function SpeedOf({ reader }: { reader: Access<typeof AgentConversation, "read"> 
 }
 
 const rounded = (value: number | undefined) => (value === undefined ? null : Math.round(value));
-
-function QuotaFigure({ session }: { session: SessionId }) {
-	const { t } = useMessages(messages);
-	const hold = useHeld(MeterQuota, { session }, ["quota"]);
-	const quota = hold.kind === "ready" ? hold.held.data.quota : null;
-	if (quota === null) return null;
-	const { fiveHour, week, at } = quota;
-	const resets = (when: string) => (when === "" ? "–" : new Date(when).toLocaleString());
-	const hint = t(
-		"quotaHint",
-		resets(fiveHour?.resets ?? ""),
-		resets(week?.resets ?? ""),
-		new Date(at).toLocaleTimeString(),
-	);
-	return (
-		<span title={hint}>
-			{t(
-				"quota",
-				fiveHour === null ? null : Math.round(fiveHour.left),
-				week === null ? null : Math.round(week.left),
-			)}
-		</span>
-	);
-}

@@ -1,8 +1,8 @@
 # Meter
 
-Live tok/s and Claude subscription quota in the row below Pi Roam's session composer.
+Live tok/s in the row below Pi Roam's session composer.
 
-`⚡ 45 tok/s · avg 38    5h 96% · week 43% left`
+`⚡ 45 tok/s · avg 38`
 
 ## Install
 
@@ -21,11 +21,6 @@ or **Add plugin** on the Plugins page.
 - Measured in the open page: it starts over on a reload. Where a provider hides or summarizes thinking, the reported
   tokens include it, so the average can read high.
 
-## Quota
-
-Shown when the session's agents use a Claude Pro/Max sign-in in Pi Roam. The session's worker asks
-`https://api.anthropic.com/api/oauth/usage` every 5 minutes with that sign-in's access token; the token is sent to
-Anthropic only and never stored by the plugin. The endpoint is not a documented public API and may change. Everyone who
-can read the session sees the percentages.
+Subscription quota is a separate plugin: [pi-roam-quota](https://github.com/Ayshinko/pi-roam-quota).
 
 MIT
