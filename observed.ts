@@ -25,5 +25,5 @@ export function observed(view: ConversationView): Observed {
 	}
 	const live = view.docs["pi.live"] as { generation?: { message?: { content?: readonly Block[] } } } | undefined;
 	const content = live?.generation?.message?.content;
-	return { user, answers, partial: content === undefined ? undefined : streamed(content) };
+	return { user, answers, partial: content === undefined || content.length === 0 ? undefined : streamed(content) };
 }

@@ -8,7 +8,8 @@ export type Observed = {
 	readonly user: number | undefined;
 	/** The committed answers in view, oldest first, with the output tokens the provider reported. */
 	readonly answers: readonly { readonly id: number; readonly output: number }[];
-	/** The streaming answer's text so far (text, thinking and tool arguments); `undefined` while none streams. */
+	/** The streaming answer's text so far (text, thinking and tool arguments; `""` once a block opened without any);
+	 * `undefined` while the model has produced none. */
 	readonly partial: string | undefined;
 };
 
@@ -18,7 +19,11 @@ export type Speed = { readonly live: number | undefined; readonly average: numbe
 /** The window the live rate is taken over, in milliseconds. */
 const WINDOW = 2500;
 /** The shortest span a live rate is told for: a first burst says nothing. */
-const MIN_SPAN = 400;
+const MIN_SPAN = 1000;
+/** The shortest answer counted in the average: its timing is mostly the delay between updates. */
+const MIN_DECODE = 500;
+/** Reported tokens beyond this many times the visible ones mean most were made out of sight, outside the timed span. */
+const HIDDEN = 2;
 
 const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff]/g;
 
@@ -33,7 +38,7 @@ export class SpeedMeter {
 	#seen: number | undefined;
 	#started = false;
 	/** The streaming answer: when its content first showed (`undefined`: it was under way already, so it isn't timed). */
-	#current: { readonly start: number | undefined } | undefined;
+	#current: { readonly start: number | undefined; readonly visible: number } | undefined;
 	#samples: { readonly at: number; readonly tokens: number }[] = [];
 	#output = 0;
 	#decodeMs = 0;
@@ -51,11 +56,12 @@ export class SpeedMeter {
 		const fresh = view.answers.filter((answer) => this.#seen !== undefined && answer.id > this.#seen);
 		this.#seen = Math.max(this.#seen ?? 0, ...view.answers.map((answer) => answer.id));
 		if (fresh.length > 0) {
-			const start = this.#current?.start;
 			// The commit that stores an answer also ends its stream: the one being timed is the first new one.
 			const answer = fresh[0]!;
-			if (start !== undefined && answer.output > 0 && now > start) {
-				this.#output += answer.output;
+			const { start, visible = 0 } = this.#current ?? {};
+			if (start !== undefined && answer.output > 0 && now - start >= MIN_DECODE) {
+				// Thinking a provider hides or sends summarized is in the reported count but not in the timed span.
+				this.#output += answer.output > visible * HIDDEN ? visible : answer.output;
 				this.#decodeMs += now - start;
 			}
 			this.#current = undefined;
@@ -64,21 +70,29 @@ export class SpeedMeter {
 		if (view.partial === undefined) {
 			this.#current = undefined;
 			this.#samples = [];
-		} else if (view.partial.length > 0) {
-			this.#current ??= { start: first ? undefined : now };
-			this.#samples.push({ at: now, tokens: estimateTokens(view.partial) });
+		} else {
+			// Timed from the first block opening, which may come well before its first text.
+			const visible = estimateTokens(view.partial);
+			this.#current = {
+				start: this.#current === undefined ? (first ? undefined : now) : this.#current.start,
+				visible,
+			};
+			if (visible > 0) this.#samples.push({ at: now, tokens: visible });
 		}
 		return this.speed(now);
 	}
 
 	speed(now: number): Speed {
-		this.#samples = this.#samples.filter((sample) => now - sample.at <= WINDOW);
+		// The newest sample older than the window stays as its start: a burst after a stall counts over the stall too.
+		const within = this.#samples.findIndex((sample) => now - sample.at <= WINDOW);
+		this.#samples = this.#samples.slice(within === -1 ? this.#samples.length - 1 : Math.max(0, within - 1));
 		const oldest = this.#samples[0];
 		const newest = this.#samples.at(-1);
 		const span = oldest === undefined ? 0 : now - oldest.at;
+		const stale = newest === undefined || now - newest.at > WINDOW;
 		return {
 			live:
-				oldest === undefined || newest === undefined || span < MIN_SPAN
+				oldest === undefined || newest === undefined || stale || span < MIN_SPAN
 					? undefined
 					: ((newest.tokens - oldest.tokens) * 1000) / span,
 			average: this.#decodeMs > 0 ? (this.#output * 1000) / this.#decodeMs : undefined,

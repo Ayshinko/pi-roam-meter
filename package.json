@@ -1,6 +1,6 @@
 {
 	"name": "pi-roam-meter",
-	"version": "0.2.1",
+	"version": "0.2.2",
 	"description": "Live tok/s below the session composer",
 	"keywords": [
 		"pi-roam-plugin"

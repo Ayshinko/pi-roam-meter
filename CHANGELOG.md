@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.2]
+
+- Fixed speeds far too high: hidden thinking no longer counts into the average, answers are timed from their first block, and a burst after a stall counts over the stall.
+
 ## [0.2.1]
 
 - The numbers in Matrix green.

@@ -36,3 +36,20 @@ test("estimates CJK and Latin text", () => {
 	assert.equal(estimateTokens("你好世界"), 4);
 	assert.equal(estimateTokens("abcdefgh"), 2);
 });
+
+test("counts only what was seen when most tokens were hidden", () => {
+	const meter = new SpeedMeter();
+	meter.observe({ user: 1, answers: [], partial: undefined }, 0);
+	meter.observe({ user: 1, answers: [], partial: "" }, 1000);
+	meter.observe({ user: 1, answers: [], partial: "a".repeat(400) }, 3000);
+	const done = meter.observe({ user: 1, answers: [{ id: 2, output: 3000 }], partial: undefined }, 3000);
+	assert.equal(done.average, 50);
+});
+
+test("spreads a burst after a stall over the stall", () => {
+	const meter = new SpeedMeter();
+	meter.observe({ user: 1, answers: [], partial: undefined }, 0);
+	meter.observe({ user: 1, answers: [], partial: "a".repeat(4) }, 1000);
+	const speed = meter.observe({ user: 1, answers: [], partial: "a".repeat(2004) }, 11_000);
+	assert.equal(speed.live, 50);
+});
