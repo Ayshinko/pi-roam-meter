@@ -16,7 +16,7 @@ export default defineFacet((_host, self) => {
 	self.contribute(Translations, messages.translations);
 });
 
-const STYLE = { display: "inline-flex", gap: "0.75em", fontSize: "12px", opacity: 0.65, whiteSpace: "nowrap" } as const;
+const STYLE = { display: "inline-flex", gap: "0.75em", fontSize: "12px", whiteSpace: "nowrap" } as const;
 
 function Meter({ where }: ComposerButtonProps) {
 	const { session, conversation } = where;
@@ -66,9 +66,25 @@ function SpeedOf({ reader }: { reader: Access<typeof AgentConversation, "read"> 
 		};
 	}, [view]);
 	const { live, average } = speed;
-	if (live !== undefined) return <span title={t("liveHint")}>{t("live", Math.round(live), rounded(average))}</span>;
-	if (average !== undefined) return <span title={t("averageHint")}>{t("average", Math.round(average))}</span>;
+	if (live !== undefined)
+		return <span title={t("liveHint")}>{green(t("live", Math.round(live), rounded(average)))}</span>;
+	if (average !== undefined) return <span title={t("averageHint")}>{green(t("average", Math.round(average)))}</span>;
 	return null;
 }
+
+/** Matrix green: the bright one on a dark page, a darker one that stays readable on a light page. */
+const GREEN = { color: "light-dark(#008f11, #00ff41)", fontVariantNumeric: "tabular-nums" } as const;
+
+/** `text` with its numbers in green, the words around them dimmed. */
+function green(text: string) {
+	return text.split(/(\d+)/).map((part, at) => (
+		// biome-ignore lint/suspicious/noArrayIndexKey: the parts of one text, never reordered
+		<span key={at} style={at % 2 === 1 ? GREEN : DIM}>
+			{part}
+		</span>
+	));
+}
+
+const DIM = { opacity: 0.65, whiteSpace: "pre" } as const;
 
 const rounded = (value: number | undefined) => (value === undefined ? null : Math.round(value));

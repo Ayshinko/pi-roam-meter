@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.1]
+
+- The numbers in Matrix green.
+
 ## [0.2.0]
 
 - The subscription quota moved to its own plugin, pi-roam-quota.
