@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "ayshinko.meter",
-	"version": "0.2.2",
+	"version": "0.3.0",
 	"title": "Meter",
 	"description": "Live tok/s below the session composer"
 }

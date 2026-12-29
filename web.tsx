@@ -2,13 +2,15 @@
 
 import { defineFacet, type SessionId, Translations, withAbortSignal } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
-import { AgentConversation } from "@earendil-works/pi-roam/v1/sessions";
+import { AgentConversation, ConversationChoice } from "@earendil-works/pi-roam/v1/sessions";
 import { type Access, type ConversationView, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import { type ComposerButtonProps, composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useEffect, useEffectEvent, useState } from "react";
+import { SessionStrata } from "./contract.ts";
 import { type Speed, SpeedMeter } from "./core.ts";
 import { messages } from "./messages.ts";
-import { observed } from "./observed.ts";
+import { generating, observed } from "./observed.ts";
 import { meterPlugin } from "./plugin.ts";
 
 export default defineFacet((_host, self) => {
@@ -31,13 +33,54 @@ function Meter({ where }: ComposerButtonProps) {
 function SpeedFigure({ session, conversation }: { session: SessionId; conversation: ConversationKey }) {
 	const hold = useHeld(AgentConversation, { session, conversation }, []);
 	const reader = hold.kind === "ready" ? hold.held.can.read : undefined;
-	return reader === undefined ? null : <SpeedOf reader={reader} />;
+	const local = useLocalModel(session, conversation);
+	if (reader === undefined || local === undefined) return null;
+	return local ? <LocalSpeed reader={reader} session={session} /> : <CloudSpeed reader={reader} />;
 }
 
-function SpeedOf({ reader }: { reader: Access<typeof AgentConversation, "read"> }) {
+/** Whether the conversation's model is a compatible endpoint's (Strata's); `undefined` while that loads. */
+function useLocalModel(session: SessionId, conversation: ConversationKey): boolean | undefined {
+	const choice = useHeld(ConversationChoice, { session, conversation }, ["model"]);
+	const models = useSessionModels(session, "own");
+	if (choice.kind !== "ready" || models.kind !== "ready") return undefined;
+	const provider = choice.held.data.model?.provider;
+	return models.rows.some((row) => row.provider === provider && row.providerName === "Compatible endpoint");
+}
+
+type Reader = Access<typeof AgentConversation, "read">;
+
+/** Strata's own figures: exact, and what it does while it writes nothing. */
+function LocalSpeed({ reader, session }: { reader: Reader; session: SessionId }) {
 	const { t } = useMessages(messages);
+	const { average } = useSpeed(reader);
+	const hold = useHeld(SessionStrata, { session }, ["strata"]);
+	if (hold.kind !== "ready") return null;
+	const { state, read, speed } = hold.held.data.strata;
+	if (state === "unknown") return null;
+	const hints = [
+		average === undefined ? undefined : t("average", Math.round(average)),
+		state === "idle" && speed !== null ? t("last", Math.round(speed)) : undefined,
+	];
+	const text =
+		state === "reading"
+			? t("reading", read)
+			: state === "generating" && speed !== null
+				? t("speed", Math.round(speed))
+				: t(state);
+	return <span title={hints.filter((hint) => hint !== undefined).join("\n")}>{green(text)}</span>;
+}
+
+function CloudSpeed({ reader }: { reader: Reader }) {
+	const { t } = useMessages(messages);
+	const { live, average, busy } = useSpeed(reader);
+	const text = live !== undefined ? t("speed", Math.round(live)) : t(busy ? "waiting" : "idle");
+	return <span title={average === undefined ? "" : t("average", Math.round(average))}>{green(text)}</span>;
+}
+
+function useSpeed(reader: Reader): Speed & { readonly busy: boolean } {
 	const action = useAction(reader);
 	const [speed, setSpeed] = useState<Speed>({ live: undefined, average: undefined });
+	const [busy, setBusy] = useState(false);
 	const run = useEffectEvent(action.overlap);
 	const view = reader.view;
 	useEffect(() => {
@@ -45,7 +88,9 @@ function SpeedOf({ reader }: { reader: Access<typeof AgentConversation, "read"> 
 		const abort = new AbortController();
 		let stop: (() => unknown) | undefined;
 		const take = (value: unknown) => {
-			if (value !== null) setSpeed(meter.observe(observed(value as ConversationView), performance.now()));
+			if (value === null) return;
+			setSpeed(meter.observe(observed(value as ConversationView), performance.now()));
+			setBusy(generating(value as ConversationView));
 		};
 		void run((ctx) => view.watch(withAbortSignal(abort.signal, ctx))).then((watched) => {
 			if (watched.kind !== "done") return;
@@ -65,11 +110,7 @@ function SpeedOf({ reader }: { reader: Access<typeof AgentConversation, "read"> 
 			void stop?.();
 		};
 	}, [view]);
-	const { live, average } = speed;
-	if (live !== undefined)
-		return <span title={t("liveHint")}>{green(t("live", Math.round(live), rounded(average)))}</span>;
-	if (average !== undefined) return <span title={t("averageHint")}>{green(t("average", Math.round(average)))}</span>;
-	return null;
+	return { ...speed, busy };
 }
 
 /** Matrix green: the bright one on a dark page, a darker one that stays readable on a light page. */
@@ -86,5 +127,3 @@ function green(text: string) {
 }
 
 const DIM = { opacity: 0.65, whiteSpace: "pre" } as const;
-
-const rounded = (value: number | undefined) => (value === undefined ? null : Math.round(value));

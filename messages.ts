@@ -3,17 +3,23 @@ import { meterPlugin } from "./plugin.ts";
 
 export const messages = meterPlugin.messages({
 	en: {
-		live: (now: number, average: number | null) =>
-			average === null ? `⚡ ${now} tok/s` : `⚡ ${now} tok/s · avg ${average}`,
-		average: (average: number) => `⚡ avg ${average} tok/s`,
-		liveHint: "Live speed (estimated) and this task's average",
-		averageHint: "Average decode speed of this task, without tools and prompt processing",
+		speed: (now: number) => `⚡ ${now} tok/s`,
+		idle: "⚡ idle",
+		waiting: "⚡ waiting",
+		generating: "⚡ writing",
+		reading: (percent: number | null) => (percent === null ? "⚡ reading" : `⚡ reading ${percent}%`),
+		offline: "⚡ offline",
+		average: (average: number) => `This task's average: ${average} tok/s`,
+		last: (last: number) => `Last request: ${last} tok/s`,
 	},
 	"zh-Hans": {
-		live: (now: number, average: number | null) =>
-			average === null ? `⚡ ${now} tok/s` : `⚡ ${now} tok/s · 均 ${average}`,
-		average: (average: number) => `⚡ 均 ${average} tok/s`,
-		liveHint: "实时速度（估算）和本次任务平均",
-		averageHint: "本次任务的平均生成速度，不含工具和读提示词的时间",
+		speed: (now: number) => `⚡ ${now} tok/s`,
+		idle: "⚡ 空闲",
+		waiting: "⚡ 等待",
+		generating: "⚡ 生成中",
+		reading: (percent: number | null) => (percent === null ? "⚡ 读取" : `⚡ 读取 ${percent}%`),
+		offline: "⚡ 离线",
+		average: (average: number) => `本次任务平均：${average} tok/s`,
+		last: (last: number) => `上次请求：${last} tok/s`,
 	},
 });

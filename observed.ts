@@ -27,3 +27,8 @@ export function observed(view: ConversationView): Observed {
 	const content = live?.generation?.message?.content;
 	return { user, answers, partial: content === undefined || content.length === 0 ? undefined : streamed(content) };
 }
+
+/** Whether an answer is asked for or streaming. */
+export function generating(view: ConversationView): boolean {
+	return (view.docs["pi.live"] as { generation?: unknown } | undefined)?.generation !== undefined;
+}
